@@ -9,12 +9,12 @@ import type {
 
 const BASE = "/payment-changes/";
 
-/** Editing a payment: at once (Payment: Edit) or asked for and approved (requirement 20). */
+/** Payment corrections: one person asks, someone else approves or rejects (requirement 20). */
 export const paymentChangesService = {
-  /** 200: applied now. 202: waiting for approval. Send only the fields that change. */
+  /** Ask for a correction. Send only the fields that change. */
   async edit(leadId: number, enrollmentId: number, paymentId: number, body: ApiPaymentEditBody) {
     const { data } = await api.post<ApiPaymentEditResult>(
-      `/leads/${leadId}/enrollments/${enrollmentId}/payments/${paymentId}/edit/`,
+      `/leads/${leadId}/enrollments/${enrollmentId}/payments/${paymentId}/request-change/`,
       body,
     );
     return data;
@@ -27,8 +27,8 @@ export const paymentChangesService = {
     const { data } = await api.post<ApiPaymentChange>(`${BASE}${id}/approve/`);
     return data;
   },
-  async reject(id: number, reason?: string) {
-    const { data } = await api.post<ApiPaymentChange>(`${BASE}${id}/reject/`, reason ? { reason } : {});
+  async reject(id: number, reason: string) {
+    const { data } = await api.post<ApiPaymentChange>(`${BASE}${id}/reject/`, { reason });
     return data;
   },
   async cancel(id: number) {

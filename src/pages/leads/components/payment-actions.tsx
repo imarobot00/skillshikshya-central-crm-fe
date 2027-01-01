@@ -32,12 +32,12 @@ import { canEditPayment, useDecidePaymentChange, usePaymentEditRights } from "@/
 import { PaymentEditDialog, PaymentEditsDialog, RejectEditDialog, type EditablePayment } from "./payment-edit";
 
 /**
- * One payment's "…" menu: Edit (at once, or asked for and approved; with a
- * reason), Approve / Reject / Cancel a waiting edit, See edits, Confirm
- * (pending -> successful), Create receipt (a successful payment whose receipt
- * was cancelled), Change account and Void (both need a reason), and Delete (for
- * good, with a reason). The edit items need `edit` (the payment's fields); the
- * rest need Payment: Edit.
+ * One payment's "…" menu: Request correction (with a reason; someone else
+ * approves it), Approve / Reject / Withdraw a waiting correction, See
+ * corrections, Confirm (pending -> successful), Create receipt (a successful
+ * payment whose receipt was cancelled), Change account and Void (both need a
+ * reason), and Delete (for good, with a reason). The correction items need
+ * `edit` (the payment's fields); the rest need Payment: Edit.
  */
 export function PaymentActions({
   leadId,
@@ -59,7 +59,7 @@ export function PaymentActions({
   receiptNumber?: string | null;
   accountId?: number | null;
   accountName?: string;
-  /** The payment's fields, to edit it (or ask for an edit). Left out: no Edit button. */
+  /** The payment's fields, to ask for a correction. Left out: no Request correction item. */
   edit?: Omit<EditablePayment, "id" | "leadId" | "enrollmentId" | "status" | "amount" | "account" | "account_name">;
 }) {
   const { can } = useRole();
@@ -69,7 +69,7 @@ export function PaymentActions({
   const editable: EditablePayment | null = edit
     ? { ...edit, id: paymentId, leadId, enrollmentId, status, amount, account: accountId, account_name: accountName }
     : null;
-  const showEdit = !!editable && rights.any && canEditPayment(editable);
+  const showEdit = !!editable && rights.ask && canEditPayment(editable);
   const [voidOpen, setVoidOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const { user, hasPerm } = useAuth();
@@ -88,14 +88,16 @@ export function PaymentActions({
   const decideEdit = useDecidePaymentChange();
   const [rejectOpen, setRejectOpen] = useState(false);
   const [editsOpen, setEditsOpen] = useState(false);
-  const canDecideEdit = !!pc && rights.direct;
-  const canCancelEdit = !!pc && pc.requested_by != null && pc.requested_by === user?.id;
+  // Nobody decides what they asked for; the server checks it too.
+  const mine = !!pc && pc.requested_by != null && pc.requested_by === user?.id;
+  const canDecideEdit = !!pc && rights.approve && !mine;
+  const canCancelEdit = mine;
 
   // Everything sits in one "…" menu, in this order.
   const main = [
     showEdit && (
       <DropdownMenuItem key="edit" onSelect={() => setEditOpen(true)}>
-        <Pencil /> {rights.direct ? "Edit payment" : "Ask for an edit"}
+        <Pencil /> Request correction
       </DropdownMenuItem>
     ),
     canDecideEdit && (
@@ -104,12 +106,12 @@ export function PaymentActions({
         disabled={decideEdit.isPending}
         onSelect={() => decideEdit.mutate({ id: pc.id, action: "approve" })}
       >
-        <CheckCheck /> Approve edit
+        <CheckCheck /> Approve correction
       </DropdownMenuItem>
     ),
     canDecideEdit && (
       <DropdownMenuItem key="reject" onSelect={() => setRejectOpen(true)}>
-        <X /> Reject edit
+        <X /> Reject correction
       </DropdownMenuItem>
     ),
     canCancelEdit && (
@@ -118,12 +120,13 @@ export function PaymentActions({
         disabled={decideEdit.isPending}
         onSelect={() => decideEdit.mutate({ id: pc.id, action: "cancel" })}
       >
-        <Undo2 /> Cancel my edit
+        <Undo2 /> Withdraw my request
       </DropdownMenuItem>
     ),
-    editCount > 0 && (
+    // Also without an applied one: my own rejected request and its reason are listed there.
+    (editCount > 0 || (!!edit && rights.ask)) && (
       <DropdownMenuItem key="edits" onSelect={() => setEditsOpen(true)}>
-        <History /> See edits
+        <History /> See corrections
       </DropdownMenuItem>
     ),
     manage && status === "pending" && (
@@ -200,7 +203,7 @@ export function PaymentActions({
           summary={pc.summary}
         />
       )}
-      {editCount > 0 && <PaymentEditsDialog paymentId={paymentId} open={editsOpen} onClose={() => setEditsOpen(false)} />}
+      <PaymentEditsDialog paymentId={paymentId} open={editsOpen} onClose={() => setEditsOpen(false)} />
       {canDelete && (
         <HardDeleteDialog
           open={deleteOpen}

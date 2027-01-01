@@ -9,17 +9,14 @@ import { formatDateTime } from "@/lib/leads-format";
 import { ChangeStatusBadge, EditDecisionMenu } from "@/pages/leads/components/payment-edit";
 
 /**
- * Payment edits as a table: "approve" lists the edits waiting for approval
- * (Approve / Reject); "mine" lists the edits I asked for, every status, with
- * the reject reason (Cancel while waiting).
+ * The corrections I asked for, every status, with the reject reason.
+ * Withdraw while one waits.
  */
-export function PaymentChangesTable({ mode }: { mode: "approve" | "mine" }) {
+export function MyPaymentChanges() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const q = usePaymentChanges(
-    mode === "approve" ? { status: "pending", page, page_size: pageSize } : { mine: true, page, page_size: pageSize },
-  );
+  const q = usePaymentChanges({ mine: true, page, page_size: pageSize });
   const rows = q.data?.results ?? [];
   const cols = 7;
 
@@ -33,7 +30,7 @@ export function PaymentChangesTable({ mode }: { mode: "approve" | "mine" }) {
               <TableHead>Course</TableHead>
               <TableHead>Change</TableHead>
               <TableHead>Reason</TableHead>
-              {mode === "approve" ? <TableHead>Asked by</TableHead> : <TableHead>Status</TableHead>}
+              <TableHead>Status</TableHead>
               <TableHead>When</TableHead>
               <TableHead className="w-16 text-right">Action</TableHead>
             </TableRow>
@@ -51,9 +48,7 @@ export function PaymentChangesTable({ mode }: { mode: "approve" | "mine" }) {
               <TableRow>
                 <TableCell colSpan={cols} className="py-14 text-center">
                   <FilePenLine className="text-muted-foreground mx-auto size-8 opacity-40" />
-                  <p className="text-muted-foreground mt-2 text-sm">
-                    {mode === "approve" ? "No edits waiting for approval." : "You haven't asked for any edits."}
-                  </p>
+                  <p className="text-muted-foreground mt-2 text-sm">You haven&apos;t asked for any corrections.</p>
                 </TableCell>
               </TableRow>
             )}
@@ -76,20 +71,16 @@ export function PaymentChangesTable({ mode }: { mode: "approve" | "mine" }) {
                     <p className="text-destructive mt-0.5 text-xs">Rejected: {c.reject_reason}</p>
                   )}
                 </TableCell>
-                {mode === "approve" ? (
-                  <TableCell className="text-muted-foreground">{c.requested_by_name || "—"}</TableCell>
-                ) : (
-                  <TableCell>
-                    <ChangeStatusBadge change={c} />
-                    {c.decided_by_name && c.status !== "pending" && (
-                      <p className="text-muted-foreground mt-0.5 text-xs">by {c.decided_by_name}</p>
-                    )}
-                  </TableCell>
-                )}
+                <TableCell>
+                  <ChangeStatusBadge change={c} />
+                  {c.decided_by_name && c.status !== "pending" && (
+                    <p className="text-muted-foreground mt-0.5 text-xs">by {c.decided_by_name}</p>
+                  )}
+                </TableCell>
                 <TableCell className="text-muted-foreground whitespace-nowrap">{formatDateTime(c.created_at)}</TableCell>
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-end">
-                    <EditDecisionMenu change={c} canDecide={c.can_decide} canCancel={c.can_cancel} />
+                    <EditDecisionMenu change={c} canDecide={false} canCancel={c.can_cancel} />
                   </div>
                 </TableCell>
               </TableRow>
@@ -101,7 +92,7 @@ export function PaymentChangesTable({ mode }: { mode: "approve" | "mine" }) {
         page={page}
         pageSize={pageSize}
         count={q.data?.count ?? 0}
-        noun="edits"
+        noun="corrections"
         onPage={setPage}
         onPageSize={(n) => {
           setPageSize(n);

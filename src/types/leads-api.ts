@@ -887,7 +887,7 @@ export interface ApiPaymentEditFields {
   notes?: string | null;
 }
 
-/** The edit waiting on a payment (on the payment rows). */
+/** The correction waiting on a payment (on the payment rows). */
 export interface ApiPaymentPendingChange {
   id: number;
   after: ApiPaymentEditFields;
@@ -899,21 +899,23 @@ export interface ApiPaymentPendingChange {
   created_at: string;
 }
 
-/** POST …/payments/{id}/edit/: only the fields that change, plus the reason. */
+/** POST …/payments/{id}/request-change/: only the fields that change, plus the reason. */
 export type ApiPaymentEditBody = Omit<ApiPaymentEditFields, "account_name"> & { reason: string };
 
-export type ApiPaymentChangeStatus = "pending" | "approved" | "rejected" | "cancelled";
+/** outdated: the payment changed, was voided or was deleted before a decision. */
+export type ApiPaymentChangeStatus = "pending" | "approved" | "rejected" | "cancelled" | "outdated";
 
-/** One edit of a payment, applied or asked for — GET /api/payment-changes/. */
+/** One correction of a payment, waiting or decided — GET /api/payment-changes/. */
 export interface ApiPaymentChange {
   id: number;
-  payment: number;
+  /** null once the payment was deleted. */
+  payment: number | null;
   enrollment: number;
   lead: number;
   lead_name: string;
   course_name: string | null;
-  payment_amount: string;
-  payment_status: ApiPaymentStatus;
+  payment_amount: string | null;
+  payment_status: ApiPaymentStatus | null;
   before: ApiPaymentEditFields;
   after: ApiPaymentEditFields;
   summary: string[];
@@ -931,9 +933,8 @@ export interface ApiPaymentChange {
   can_cancel: boolean;
 }
 
-/** The reply to an edit: 200 applied, 202 waiting for approval. */
+/** The reply to a correction request (202): it waits for someone else's approval. */
 export interface ApiPaymentEditResult {
-  applied: boolean;
   change: ApiPaymentChange;
   payment: ApiPayment;
 }

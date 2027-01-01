@@ -22,8 +22,8 @@ import { cn } from "@/lib/utils";
 import { PaymentDialog } from "@/pages/leads/components/enrollment-dialogs";
 import { PaymentActions } from "@/pages/leads/components/payment-actions";
 import { PaymentEditState } from "@/pages/leads/components/payment-edit";
-import { usePaymentChanges, usePaymentEditRights } from "@/hooks/use-payment-changes";
-import { PaymentChangesTable } from "./payment-changes";
+import { usePaymentEditRights } from "@/hooks/use-payment-changes";
+import { MyPaymentChanges } from "./payment-changes";
 import { usePaymentAccounts } from "@/hooks/use-lead-config";
 import type { ApiPaymentStatus } from "@/types/leads-api";
 
@@ -48,15 +48,11 @@ export default function PaymentsPage() {
   const [pageSize, setPageSize] = useState(25);
   const [payOpen, setPayOpen] = useState(false);
   const editRights = usePaymentEditRights();
-  // The row buttons: Payment: Edit, or the right to ask for an edit.
+  // The row buttons: Payment: Edit, or a right on payment corrections.
   const canEdit = can("payment.manage") || editRights.any;
-  // Tabs: every payment, the edits waiting for my approval, the edits I asked for.
+  // Tabs: every payment, and the corrections I asked for. Approving is on the Payment corrections page.
   const [params, setParams] = useSearchParams();
-  const tabs = [
-    "all",
-    ...(editRights.direct ? ["approve"] : []),
-    ...(editRights.ask ? ["mine"] : []),
-  ];
+  const tabs = ["all", ...(editRights.ask ? ["mine"] : [])];
   const tab = tabs.includes(params.get("tab") ?? "") ? (params.get("tab") as string) : "all";
   const setTab = (v: string) =>
     setParams(
@@ -68,8 +64,6 @@ export default function PaymentsPage() {
       },
       { replace: true },
     );
-  const waitingQ = usePaymentChanges({ status: "pending", page_size: 1 }, editRights.direct);
-  const waiting = waitingQ.data?.count ?? 0;
   // Successful total for the filters across every page, not just this one.
   const { rows, count, successfulTotal, isLoading } = usePayments({
     page,
@@ -92,23 +86,12 @@ export default function PaymentsPage() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="all">All payments</TabsTrigger>
-            {editRights.direct && (
-              <TabsTrigger value="approve">
-                Edits to approve
-                {waiting > 0 && (
-                  <Badge variant="brand" className="ml-1 px-1.5 py-0 text-[10px]">
-                    {waiting}
-                  </Badge>
-                )}
-              </TabsTrigger>
-            )}
-            {editRights.ask && <TabsTrigger value="mine">My edit requests</TabsTrigger>}
+            <TabsTrigger value="mine">My correction requests</TabsTrigger>
           </TabsList>
         </Tabs>
       )}
 
-      {tab === "approve" && <PaymentChangesTable mode="approve" />}
-      {tab === "mine" && <PaymentChangesTable mode="mine" />}
+      {tab === "mine" && <MyPaymentChanges />}
 
       {tab === "all" && (
       <>
